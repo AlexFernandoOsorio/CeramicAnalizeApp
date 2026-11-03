@@ -4,6 +4,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
 import androidx.navigation.navigation
+import org.tesis.ie.ceramic.domain.CeramicClassifierFactory
 import org.tesis.ie.ceramic.ui.categories.ListCategoriesScreen
 import org.tesis.ie.ceramic.ui.home.HomeScreen
 import org.tesis.ie.ceramic.ui.home.WelcomeScreen
@@ -11,7 +12,9 @@ import org.tesis.ie.ceramic.ui.information.InformationScreen
 import org.tesis.ie.ceramic.ui.investigation.InvestigationScreen
 import org.tesis.ie.ceramic.ui.search.SearchScreen
 
-object AppNavGraph : BaseNavGraph {
+class AppNavGraph(
+    private val classifierFactory: CeramicClassifierFactory
+) : BaseNavGraph {
 
     sealed class Dest(val route: String) {
 
@@ -47,6 +50,7 @@ object AppNavGraph : BaseNavGraph {
 
             composable(route = Dest.Search.route){
                 SearchScreen(
+                    classifierFactory = classifierFactory,
                     onBackClick = {
                         navHostController.popBackStack()
                     }

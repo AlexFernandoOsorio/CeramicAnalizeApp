@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,15 +36,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import org.tesis.ie.ceramic.data.TFLITECeramicModel
-import org.tesis.ie.ceramic.domain.models.Classification
+import org.tesis.ie.ceramic.domain.CeramicClassifierFactory
+import org.tesis.ie.ceramic.domain.models.ClassificationResult
+import org.tesis.ie.ceramic.domain.usecases.ClassifyCeramicImage
+import java.util.concurrent.Executors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SearchScreen(
-    onBackClick : () -> Unit
+    classifierFactory: CeramicClassifierFactory,
+    onBackClick: () -> Unit
 ) {
     val currentContext = LocalContext.current
     val applicationContext = currentContext.applicationContext
@@ -94,16 +97,25 @@ fun SearchScreen(
     }
     ) { paddingValues ->
         Column(modifier = Modifier.padding(paddingValues)) {
-            var classifications by remember {
-                mutableStateOf(emptyList<Classification>())
+            var classificationResult by remember {
+                mutableStateOf<ClassificationResult?>(null)
             }
-            val analyzer = remember {
+            val classifier = remember(classifierFactory) {
+                classifierFactory.create()
+            }
+            val classifyCeramicImage = remember(classifier) {
+                ClassifyCeramicImage(classifier)
+            }
+            val analysisExecutor = remember {
+                Executors.newSingleThreadExecutor()
+            }
+            val analyzer = remember(classifyCeramicImage) {
                 CeramicImageAnalyzer(
-                    classifier = TFLITECeramicModel(
-                        context = applicationContext
-                    ),
+                    classifyCeramicImage = classifyCeramicImage,
                     onResults = {
-                        classifications = it
+                        ContextCompat.getMainExecutor(applicationContext).execute {
+                            classificationResult = it
+                        }
                     }
                 )
             }
@@ -111,9 +123,16 @@ fun SearchScreen(
                 LifecycleCameraController(applicationContext).apply {
                     setEnabledUseCases(CameraController.IMAGE_ANALYSIS)
                     setImageAnalysisAnalyzer(
-                        ContextCompat.getMainExecutor(applicationContext),
+                        analysisExecutor,
                         analyzer
                     )
+                }
+            }
+            DisposableEffect(controller, analysisExecutor, classifier) {
+                onDispose {
+                    controller.clearImageAnalysisAnalyzer()
+                    analysisExecutor.execute { classifier.close() }
+                    analysisExecutor.shutdown()
                 }
             }
             Box(
@@ -127,9 +146,24 @@ fun SearchScreen(
                         .fillMaxWidth()
                         .align(Alignment.TopCenter)
                 ) {
-                    classifications.forEach {
+                    val result = classificationResult
+                    Text(
+                        text = when {
+                            result == null -> "Analizando..."
+                            result.recognized -> "Resultado"
+                            else -> "No reconocido"
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.primaryContainer)
+                            .padding(8.dp),
+                        textAlign = TextAlign.Center,
+                        fontSize = 20.sp,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    result?.topCandidates.orEmpty().forEach {
                         Text(
-                            text = it.name + " " + it.score*100,
+                            text = "${it.name}: ${"%.1f".format(it.score * 100f)}%",
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .background(MaterialTheme.colorScheme.primaryContainer)

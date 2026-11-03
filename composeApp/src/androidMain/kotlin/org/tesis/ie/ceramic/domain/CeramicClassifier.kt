@@ -1,10 +1,12 @@
 package org.tesis.ie.ceramic.domain
 
-import android.graphics.Bitmap
+import org.tesis.ie.ceramic.domain.models.CeramicImage
 import org.tesis.ie.ceramic.domain.models.Classification
 
 interface CeramicClassifier {
 
-    fun classify(bitmap: Bitmap): List<Classification>
+    /** Returns the model probabilities for every supported ceramic class. */
+    fun classify(image: CeramicImage): List<Classification>
 
+    fun close()
 }
