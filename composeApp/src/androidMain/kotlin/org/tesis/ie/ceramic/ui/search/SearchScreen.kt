@@ -2,28 +2,39 @@ package org.tesis.ie.ceramic.ui.search
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.camera.view.CameraController
-import androidx.camera.view.LifecycleCameraController
-import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,149 +43,177 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.content.ContextCompat
-import org.tesis.ie.ceramic.domain.CeramicClassifierFactory
-import org.tesis.ie.ceramic.domain.models.ClassificationResult
-import org.tesis.ie.ceramic.domain.usecases.ClassifyCeramicImage
-import java.util.concurrent.Executors
+import org.tesis.ie.ceramic.R
+import org.tesis.ie.ceramic.ui.theme.CeramicColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SearchScreen(
-    classifierFactory: CeramicClassifierFactory,
-    onBackClick: () -> Unit
+    onBackClick: () -> Unit,
+    onImageSelected: (Bitmap) -> Unit
 ) {
-    val currentContext = LocalContext.current
-    val applicationContext = currentContext.applicationContext
-
-    // 1. Estado para saber si tenemos el permiso
+    val context = LocalContext.current
+    val screenHeight = LocalConfiguration.current.screenHeightDp.dp
     var hasCameraPermission by remember {
         mutableStateOf(
-            ContextCompat.checkSelfPermission(
-                currentContext,
-                Manifest.permission.CAMERA
-            ) == PackageManager.PERMISSION_GRANTED
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+                PackageManager.PERMISSION_GRANTED
         )
     }
 
-    // 2. Prepara el lanzador para la solicitud de permiso
     val permissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission(),
-        onResult = { isGranted ->
-            hasCameraPermission = isGranted
-            if (!isGranted) {
-                // Opcional: Manejar el caso donde el permiso es denegado
-                // Mostrar un mensaje al usuario, deshabilitar la funcionalidad, etc.
-                // Por ejemplo, podrías mostrar un SnackBar o un diálogo.
-            }
-        }
-    )
+        ActivityResultContracts.RequestPermission()
+    ) { granted -> hasCameraPermission = granted }
 
-    // 3. (Opcional) Lanzar la solicitud de permiso cuando el composable entra en la composición
-    //    si aún no se ha concedido. Esto es útil si la funcionalidad principal requiere el permiso.
-    //    Si prefieres solicitarlo al hacer clic en un botón, puedes omitir este LaunchedEffect
-    //    y llamar a permissionLauncher.launch() desde el onClick de un botón.
-    LaunchedEffect(key1 = hasCameraPermission) { // Se relanza si hasCameraPermission cambia
-        if (!hasCameraPermission) {
-            permissionLauncher.launch(Manifest.permission.CAMERA)
+    LaunchedEffect(Unit) {
+        if (!hasCameraPermission) permissionLauncher.launch(Manifest.permission.CAMERA)
+    }
+
+    val cameraLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.TakePicturePreview()
+    ) { bitmap -> bitmap?.let(onImageSelected) }
+
+    val galleryLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        uri?.let {
+            context.contentResolver.openInputStream(it)?.use { stream ->
+                BitmapFactory.decodeStream(stream)?.let(onImageSelected)
+            }
         }
     }
+
     Scaffold(
-    topBar = {
-        TopAppBar(
-            title = { Text("Clasificación ", color = Color.White) },
-            navigationIcon = {
-                IconButton(onClick = onBackClick) {
-                    Icon(Icons.Default.ArrowBack, contentDescription = "Menu", tint = Color.White)
-                }
-            },
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF606C38)) // Dark blue color
-        )
-    }
-    ) { paddingValues ->
-        Column(modifier = Modifier.padding(paddingValues)) {
-            var classificationResult by remember {
-                mutableStateOf<ClassificationResult?>(null)
-            }
-            val classifier = remember(classifierFactory) {
-                classifierFactory.create()
-            }
-            val classifyCeramicImage = remember(classifier) {
-                ClassifyCeramicImage(classifier)
-            }
-            val analysisExecutor = remember {
-                Executors.newSingleThreadExecutor()
-            }
-            val analyzer = remember(classifyCeramicImage) {
-                CeramicImageAnalyzer(
-                    classifyCeramicImage = classifyCeramicImage,
-                    onResults = {
-                        ContextCompat.getMainExecutor(applicationContext).execute {
-                            classificationResult = it
-                        }
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        "Reconocimiento de ceramica",
+                        modifier = Modifier.fillMaxWidth(),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 22.sp,
+                        color = Color(0xFF111111)
+                    )
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBackClick) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Volver")
                     }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = CeramicColors.White)
+            )
+        },
+        containerColor = Color.White
+    ) { paddingValues ->
+        Column(
+            modifier = Modifier
+                .padding(paddingValues)
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Image(
+                painter = painterResource(R.drawable.background),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(screenHeight * 0.4f)
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp, vertical = 26.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    "Toma una foto de tu pieza de ceramica",
+                    fontSize = 34.sp,
+                    fontWeight = FontWeight.Bold,
+                    lineHeight = 40.sp,
+                    textAlign = TextAlign.Center
                 )
-            }
-            val controller = remember {
-                LifecycleCameraController(applicationContext).apply {
-                    setEnabledUseCases(CameraController.IMAGE_ANALYSIS)
-                    setImageAnalysisAnalyzer(
-                        analysisExecutor,
-                        analyzer
+                Spacer(Modifier.height(14.dp))
+                Text("Te ayudaremos a identificarla.", fontSize = 20.sp)
+                Spacer(Modifier.height(30.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CircularAction(
+                        icon = painterResource(R.drawable.ic_camera),
+                        contentDescription = "Abrir camara",
+                        emphasized = true,
+                        onClick = {
+                            if (hasCameraPermission) cameraLauncher.launch(null)
+                            else permissionLauncher.launch(Manifest.permission.CAMERA)
+                        }
                     )
                 }
-            }
-            DisposableEffect(controller, analysisExecutor, classifier) {
-                onDispose {
-                    controller.clearImageAnalysisAnalyzer()
-                    analysisExecutor.execute { classifier.close() }
-                    analysisExecutor.shutdown()
-                }
-            }
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-            ) {
-                CameraPreview(controller, Modifier.fillMaxSize())
 
-                Column(
+                Spacer(Modifier.height(44.dp))
+                OutlinedButton(
+                    onClick = { galleryLauncher.launch("image/*") },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .align(Alignment.TopCenter)
-                ) {
-                    val result = classificationResult
-                    Text(
-                        text = when {
-                            result == null -> "Analizando..."
-                            result.recognized -> "Resultado"
-                            else -> "No reconocido"
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(MaterialTheme.colorScheme.primaryContainer)
-                            .padding(8.dp),
-                        textAlign = TextAlign.Center,
-                        fontSize = 20.sp,
-                        color = MaterialTheme.colorScheme.primary
+                        .height(64.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, CeramicColors.Accent),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = CeramicColors.Accent,
+                        contentColor = CeramicColors.White
                     )
-                    result?.topCandidates.orEmpty().forEach {
-                        Text(
-                            text = "${it.name}: ${"%.1f".format(it.score * 100f)}%",
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(MaterialTheme.colorScheme.primaryContainer)
-                                .padding(8.dp),
-                            textAlign = TextAlign.Center,
-                            fontSize = 20.sp,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
+                ) {
+                    Text("Subir desde la galeria", fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
     }
+}
+
+@Composable
+private fun CircularAction(
+    icon: Painter,
+    contentDescription: String,
+    emphasized: Boolean = false,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = if (emphasized) Color(0xFFF5F5F5) else Color(0xFFF7F7F7),
+        shadowElevation = if (emphasized) 10.dp else 4.dp,
+        modifier = Modifier.size(92.dp)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                icon,
+                contentDescription = contentDescription,
+                tint = Color(0xFF111111),
+                modifier = Modifier.size(if (emphasized) 38.dp else 34.dp)
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true, showSystemUi = true)
+@Composable
+fun SearchScreenPreview() {
+    SearchScreen(
+        onBackClick = {},
+        onImageSelected = {}
+    )
 }

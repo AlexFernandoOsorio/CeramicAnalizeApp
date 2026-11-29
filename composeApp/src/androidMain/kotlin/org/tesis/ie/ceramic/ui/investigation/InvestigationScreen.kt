@@ -24,6 +24,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.tesis.ie.ceramic.R
+import org.tesis.ie.ceramic.ui.theme.CeramicColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -34,13 +35,13 @@ fun InvestigationScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Investigación", color = Color.White) },
+                title = { Text("Investigación", color = CeramicColors.Text) },
                 navigationIcon = {
                     IconButton(onClick = onBackClick) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Menu", tint = Color.White)
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Volver", tint = CeramicColors.Text)
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF606C38)) // Dark blue color
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = CeramicColors.White)
             )
         }
     ) { paddingValues ->
@@ -50,14 +51,7 @@ fun InvestigationScreen(
                 .fillMaxSize()
                 .padding(paddingValues)
                 .padding(horizontal = 24.dp)
-                .paint(
-                    painter = painterResource(id = R.drawable.background),
-                    contentScale = ContentScale.Crop,
-                    colorFilter = ColorFilter.tint(
-                        Color.Black.copy(alpha = 0.4f),
-                        blendMode = BlendMode.Darken
-                    )
-                )
+                .background(CeramicColors.Cream)
                 .verticalScroll(scrollState),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -84,8 +78,8 @@ fun InvestigationScreen(
 
 @Composable
 fun InvestigationCard(title: String, description: String, iconRes: Int, isSelected: Boolean) {
-    val backgroundColor = if (isSelected) Color(0xFF5C6E36) else Color(0x80FEFAE0).copy(alpha = 0.8f)
-    val contentColor = if (isSelected) Color.White else Color(0xFF5C6E36)
+    val backgroundColor = if (isSelected) CeramicColors.Accent else CeramicColors.White
+    val contentColor = if (isSelected) CeramicColors.White else CeramicColors.Text
 
     Row(
         modifier = Modifier

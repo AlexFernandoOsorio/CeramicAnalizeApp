@@ -19,9 +19,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.tesis.ie.ceramic.R
+import org.tesis.ie.ceramic.ui.theme.CeramicColors
 
 @Composable
 fun WelcomeScreen(
@@ -64,7 +66,7 @@ fun WelcomeScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 8.dp, vertical = 32.dp) // Inner padding from screen edges
                     .clip(RoundedCornerShape(12.dp)), // Slightly rounded corners for the card
-                colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.1f)) // Semi-transparent white background
+                colors = CardDefaults.cardColors(containerColor = CeramicColors.White.copy(alpha = 0.12f))
             ) {
                 Column {
                     Text(
@@ -113,7 +115,7 @@ fun WelcomeScreen(
                     .height(56.dp)
                     .padding(horizontal = 8.dp),
                 shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF606C38))
+                colors = ButtonDefaults.buttonColors(containerColor = CeramicColors.Accent)
             ) {
                 Text(
                     text = "Comenzar",
@@ -123,5 +125,11 @@ fun WelcomeScreen(
                 )
             }
         }
+    }
+
+    @Preview(showBackground = true, showSystemUi = true)
+    @Composable
+    fun WelcomeScreenPreview() {
+        WelcomeScreen(onHomeClick = {})
     }
 }
