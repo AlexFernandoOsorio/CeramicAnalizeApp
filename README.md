@@ -4,7 +4,6 @@
 
 **Versión del aplicativo:** 1.0
 
-**Repositorio:** [AlexFernandoOsorio/CeramicAnalizeApp](https://github.com/AlexFernandoOsorio/CeramicAnalizeApp)
 
 ## Descripción
 
@@ -19,7 +18,7 @@ La recopilación de imágenes e información contó con el apoyo de la Direcció
 - Consulta de la lista de categorías, información y contenido de investigación.
 - Clasificación ejecutada localmente en Android con TensorFlow Lite.
 
-La aplicación considera un resultado reconocido cuando la puntuación de la categoría principal es igual o superior a 0,59. Este umbral es una configuración del aplicativo y no representa por sí mismo una medición de precisión del modelo.
+El aplicativo considera un resultado reconocido cuando la puntuación de la categoría principal es igual o superior a 0,59. Este umbral es una configuración del aplicativo y no representa por sí mismo una medición de precisión del modelo.
 
 ## Tecnologías
 
@@ -41,7 +40,6 @@ El clasificador Android carga el archivo `modelo_fp16.tflite`, ubicado en `compo
 - **Salidas que espera la implementación:** probabilidades para las 17 clases y un vector de características de 960 valores.
 - **Resultado en pantalla:** hasta cinco candidatas ordenadas por puntuación.
 
-El nombre del archivo indica `fp16`, pero la aplicación valida que la entrada del modelo sea `float32`. En el código y los archivos disponibles no se especifican la arquitectura original, el conjunto de entrenamiento ni métricas de evaluación; por ello no se atribuyen aquí características o niveles de precisión no documentados.
 
 ## Requisitos y ejecución
 
